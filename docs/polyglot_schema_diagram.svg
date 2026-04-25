@@ -1,0 +1,418 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 980" width="1500" height="980" font-family="Arial, sans-serif">
+
+  <!-- Background -->
+  <rect width="1500" height="980" fill="#f8f9fa"/>
+
+  <!-- Title -->
+  <text x="750" y="38" text-anchor="middle" font-size="20" font-weight="bold" fill="#1a1a2e">PostMortem — Polyglot Persistence Architecture</text>
+  <text x="750" y="60" text-anchor="middle" font-size="12" fill="#555">PostgreSQL for transactional data  |  MongoDB for semi-structured investigation data</text>
+
+  <!-- ═══════════════════════════════════════════════════════════════ -->
+  <!-- Section Labels -->
+  <!-- ═══════════════════════════════════════════════════════════════ -->
+  <rect x="20" y="72" width="970" height="890" rx="10" fill="#eaf2ff" stroke="#b0c8f0" stroke-width="1.5"/>
+  <text x="505" y="95" text-anchor="middle" font-size="14" font-weight="bold" fill="#1a4a8a">PostgreSQL — Relational Store</text>
+
+  <rect x="1010" y="72" width="470" height="890" rx="10" fill="#eafaf1" stroke="#a0dab0" stroke-width="1.5"/>
+  <text x="1245" y="95" text-anchor="middle" font-size="14" font-weight="bold" fill="#1a6a3a">MongoDB — Document Store</text>
+
+  <!-- ═══════════════════════════════════════════════════════════════ -->
+  <!-- CLUSTER BACKGROUNDS -->
+  <!-- ═══════════════════════════════════════════════════════════════ -->
+  <!-- Org & Auth -->
+  <rect x="35" y="105" width="440" height="310" rx="8" fill="#dce8fa" stroke="#90b8e8" stroke-width="1" stroke-dasharray="4,3"/>
+  <text x="255" y="122" text-anchor="middle" font-size="11" fill="#3a6aaa" font-style="italic">Org &amp; Auth</text>
+
+  <!-- Incident Core -->
+  <rect x="35" y="430" width="620" height="310" rx="8" fill="#fef9e7" stroke="#f0d080" stroke-width="1" stroke-dasharray="4,3"/>
+  <text x="345" y="447" text-anchor="middle" font-size="11" fill="#aa8a00" font-style="italic">Incident Core</text>
+
+  <!-- Post-Mortem -->
+  <rect x="500" y="105" width="220" height="310" rx="8" fill="#fdeef6" stroke="#e0a0c8" stroke-width="1" stroke-dasharray="4,3"/>
+  <text x="610" y="122" text-anchor="middle" font-size="11" fill="#a03080" font-style="italic">Post-Mortem</text>
+
+  <!-- Service -->
+  <rect x="35" y="755" width="620" height="195" rx="8" fill="#eafaf1" stroke="#90d0a8" stroke-width="1" stroke-dasharray="4,3"/>
+  <text x="345" y="771" text-anchor="middle" font-size="11" fill="#1a7a40" font-style="italic">Service Layer</text>
+
+  <!-- Config -->
+  <rect x="730" y="105" width="240" height="85" rx="8" fill="#f5f0ff" stroke="#c0a8e8" stroke-width="1" stroke-dasharray="4,3"/>
+  <text x="850" y="122" text-anchor="middle" font-size="11" fill="#6040a0" font-style="italic">Config</text>
+
+  <!-- Analytics -->
+  <rect x="730" y="210" width="240" height="85" rx="8" fill="#f5f0ff" stroke="#c0a8e8" stroke-width="1" stroke-dasharray="4,3"/>
+  <text x="850" y="227" text-anchor="middle" font-size="11" fill="#6040a0" font-style="italic">Analytics</text>
+
+  <!-- ═══════════════════════════════════════════════════════════════ -->
+  <!-- TABLE MACRO -->
+  <!-- Each table: header rect + title + PK line -->
+  <!-- ═══════════════════════════════════════════════════════════════ -->
+
+  <!-- ── departments ── x=50 y=130 w=180 -->
+  <rect x="50" y="130" width="180" height="60" rx="5" fill="white" stroke="#5a8fd0" stroke-width="1.5"/>
+  <rect x="50" y="130" width="180" height="22" rx="5" fill="#4a7fc0"/>
+  <rect x="50" y="141" width="180" height="11" fill="#4a7fc0"/>
+  <text x="140" y="146" text-anchor="middle" font-size="11" font-weight="bold" fill="white">departments</text>
+  <text x="60" y="164" font-size="10" fill="#333">🔑 department_id (PK)</text>
+  <text x="60" y="178" font-size="10" fill="#555">manager_id → users</text>
+
+  <!-- ── teams ── x=50 y=215 -->
+  <rect x="50" y="215" width="180" height="60" rx="5" fill="white" stroke="#5a8fd0" stroke-width="1.5"/>
+  <rect x="50" y="215" width="180" height="22" rx="5" fill="#4a7fc0"/>
+  <rect x="50" y="226" width="180" height="11" fill="#4a7fc0"/>
+  <text x="140" y="231" text-anchor="middle" font-size="11" font-weight="bold" fill="white">teams</text>
+  <text x="60" y="249" font-size="10" fill="#333">🔑 team_id (PK)</text>
+  <text x="60" y="263" font-size="10" fill="#555">department_id → departments</text>
+
+  <!-- ── users ── x=50 y=300 -->
+  <rect x="50" y="300" width="180" height="75" rx="5" fill="white" stroke="#5a8fd0" stroke-width="1.5"/>
+  <rect x="50" y="300" width="180" height="22" rx="5" fill="#4a7fc0"/>
+  <rect x="50" y="311" width="180" height="11" fill="#4a7fc0"/>
+  <text x="140" y="316" text-anchor="middle" font-size="11" font-weight="bold" fill="white">users</text>
+  <text x="60" y="334" font-size="10" fill="#333">🔑 user_id (PK)</text>
+  <text x="60" y="348" font-size="10" fill="#555">team_id → teams</text>
+  <text x="60" y="362" font-size="10" fill="#555">role | password_hash</text>
+
+  <!-- ── role_change_log ── x=255 y=300 -->
+  <rect x="255" y="300" width="195" height="75" rx="5" fill="white" stroke="#5a8fd0" stroke-width="1.5"/>
+  <rect x="255" y="300" width="195" height="22" rx="5" fill="#4a7fc0"/>
+  <rect x="255" y="311" width="195" height="11" fill="#4a7fc0"/>
+  <text x="352" y="316" text-anchor="middle" font-size="11" font-weight="bold" fill="white">role_change_log</text>
+  <text x="265" y="334" font-size="10" fill="#333">🔑 log_id (PK)</text>
+  <text x="265" y="348" font-size="10" fill="#555">user_id → users</text>
+  <text x="265" y="362" font-size="10" fill="#555">changed_by → users</text>
+
+  <!-- ── postmortems ── x=510 y=130 -->
+  <rect x="510" y="130" width="190" height="75" rx="5" fill="white" stroke="#c060a0" stroke-width="1.5"/>
+  <rect x="510" y="130" width="190" height="22" rx="5" fill="#b050a0"/>
+  <rect x="510" y="141" width="190" height="11" fill="#b050a0"/>
+  <text x="605" y="146" text-anchor="middle" font-size="11" font-weight="bold" fill="white">postmortems</text>
+  <text x="520" y="164" font-size="10" fill="#333">🔑 postmortem_id (PK)</text>
+  <text x="520" y="178" font-size="10" fill="#555">incident_id → incidents</text>
+  <text x="520" y="192" font-size="10" fill="#555">author_id → users</text>
+
+  <!-- ── action_items ── x=510 y=225 -->
+  <rect x="510" y="225" width="190" height="75" rx="5" fill="white" stroke="#c060a0" stroke-width="1.5"/>
+  <rect x="510" y="225" width="190" height="22" rx="5" fill="#b050a0"/>
+  <rect x="510" y="236" width="190" height="11" fill="#b050a0"/>
+  <text x="605" y="241" text-anchor="middle" font-size="11" font-weight="bold" fill="white">action_items</text>
+  <text x="520" y="259" font-size="10" fill="#333">🔑 action_id (PK)</text>
+  <text x="520" y="273" font-size="10" fill="#555">postmortem_id → postmortems</text>
+  <text x="520" y="287" font-size="10" fill="#555">assignee_id → users</text>
+
+  <!-- ── sla_config ── x=740 y=130 -->
+  <rect x="740" y="130" width="215" height="50" rx="5" fill="white" stroke="#8060c0" stroke-width="1.5"/>
+  <rect x="740" y="130" width="215" height="22" rx="5" fill="#7050b0"/>
+  <rect x="740" y="141" width="215" height="11" fill="#7050b0"/>
+  <text x="847" y="146" text-anchor="middle" font-size="11" font-weight="bold" fill="white">sla_config</text>
+  <text x="750" y="164" font-size="10" fill="#333">🔑 severity (PK: P1/P2/P3/P4)</text>
+  <text x="750" y="178" font-size="10" fill="#555">max_ack_min | max_resolve_min</text>
+
+  <!-- ── mv_analytics_summary ── x=740 y=225 dashed -->
+  <rect x="740" y="225" width="215" height="60" rx="5" fill="#f8f0ff" stroke="#9070c0" stroke-width="1.5" stroke-dasharray="6,3"/>
+  <rect x="740" y="225" width="215" height="22" rx="5" fill="#8060b0"/>
+  <rect x="740" y="236" width="215" height="11" fill="#8060b0"/>
+  <text x="847" y="241" text-anchor="middle" font-size="11" font-weight="bold" fill="white">mv_analytics_summary</text>
+  <text x="750" y="259" font-size="10" fill="#555">MATERIALIZED VIEW</text>
+  <text x="750" y="273" font-size="10" fill="#555">team KPIs | MTTR | SLA counts</text>
+
+  <!-- ── incidents ── x=50 y=460 -->
+  <rect x="50" y="460" width="210" height="90" rx="5" fill="white" stroke="#d0a000" stroke-width="2"/>
+  <rect x="50" y="460" width="210" height="22" rx="5" fill="#c09000"/>
+  <rect x="50" y="471" width="210" height="11" fill="#c09000"/>
+  <text x="155" y="476" text-anchor="middle" font-size="11" font-weight="bold" fill="white">incidents</text>
+  <text x="60" y="494" font-size="10" fill="#333">🔑 incident_id (PK)</text>
+  <text x="60" y="508" font-size="10" fill="#555">service_id → services</text>
+  <text x="60" y="522" font-size="10" fill="#555">reported_by / assigned_to → users</text>
+  <text x="60" y="536" font-size="10" fill="#555">severity → sla_config</text>
+
+  <!-- ── incident_timeline ── x=290 y=460 -->
+  <rect x="290" y="460" width="200" height="75" rx="5" fill="white" stroke="#d0a000" stroke-width="1.5"/>
+  <rect x="290" y="460" width="200" height="22" rx="5" fill="#c09000"/>
+  <rect x="290" y="471" width="200" height="11" fill="#c09000"/>
+  <text x="390" y="476" text-anchor="middle" font-size="11" font-weight="bold" fill="white">incident_timeline</text>
+  <text x="300" y="494" font-size="10" fill="#333">🔑 event_id (PK)</text>
+  <text x="300" y="508" font-size="10" fill="#555">incident_id → incidents</text>
+  <text x="300" y="522" font-size="10" fill="#555">user_id → users | event_type</text>
+
+  <!-- ── incident_audit_log ── x=50 y=570 -->
+  <rect x="50" y="570" width="210" height="60" rx="5" fill="white" stroke="#d0a000" stroke-width="1.5"/>
+  <rect x="50" y="570" width="210" height="22" rx="5" fill="#c09000"/>
+  <rect x="50" y="581" width="210" height="11" fill="#c09000"/>
+  <text x="155" y="586" text-anchor="middle" font-size="11" font-weight="bold" fill="white">incident_audit_log</text>
+  <text x="60" y="604" font-size="10" fill="#333">🔑 log_id (PK)</text>
+  <text x="60" y="618" font-size="10" fill="#555">incident_id | field_changed | old/new</text>
+
+  <!-- ── tags ── x=290 y=560 -->
+  <rect x="290" y="560" width="140" height="50" rx="5" fill="white" stroke="#d0a000" stroke-width="1.5"/>
+  <rect x="290" y="560" width="140" height="22" rx="5" fill="#c09000"/>
+  <rect x="290" y="571" width="140" height="11" fill="#c09000"/>
+  <text x="360" y="576" text-anchor="middle" font-size="11" font-weight="bold" fill="white">tags</text>
+  <text x="300" y="594" font-size="10" fill="#333">🔑 tag_id (PK)</text>
+  <text x="300" y="608" font-size="10" fill="#555">tag_name (UNIQUE)</text>
+
+  <!-- ── incident_tags ── x=460 y=560 -->
+  <rect x="460" y="560" width="170" height="60" rx="5" fill="white" stroke="#d0a000" stroke-width="1.5"/>
+  <rect x="460" y="560" width="170" height="22" rx="5" fill="#c09000"/>
+  <rect x="460" y="571" width="170" height="11" fill="#c09000"/>
+  <text x="545" y="576" text-anchor="middle" font-size="11" font-weight="bold" fill="white">incident_tags</text>
+  <text x="470" y="594" font-size="10" fill="#333">incident_id + tag_id (PK)</text>
+  <text x="470" y="608" font-size="10" fill="#555">M2M junction</text>
+
+  <!-- ── services ── x=50 y=780 -->
+  <rect x="50" y="780" width="200" height="75" rx="5" fill="white" stroke="#30a060" stroke-width="1.5"/>
+  <rect x="50" y="780" width="200" height="22" rx="5" fill="#208050"/>
+  <rect x="50" y="791" width="200" height="11" fill="#208050"/>
+  <text x="150" y="796" text-anchor="middle" font-size="11" font-weight="bold" fill="white">services</text>
+  <text x="60" y="814" font-size="10" fill="#333">🔑 service_id (PK)</text>
+  <text x="60" y="828" font-size="10" fill="#555">team_id → teams</text>
+  <text x="60" y="842" font-size="10" fill="#555">criticality | status</text>
+
+  <!-- ── service_dependencies ── x=280 y=780 -->
+  <rect x="280" y="780" width="200" height="75" rx="5" fill="white" stroke="#30a060" stroke-width="1.5"/>
+  <rect x="280" y="780" width="200" height="22" rx="5" fill="#208050"/>
+  <rect x="280" y="791" width="200" height="11" fill="#208050"/>
+  <text x="380" y="796" text-anchor="middle" font-size="11" font-weight="bold" fill="white">service_dependencies</text>
+  <text x="290" y="814" font-size="10" fill="#333">🔑 dependency_id (PK)</text>
+  <text x="290" y="828" font-size="10" fill="#555">upstream_id → services</text>
+  <text x="290" y="842" font-size="10" fill="#555">downstream_id → services</text>
+
+  <!-- ── escalation_policies ── x=510 y=780 -->
+  <rect x="510" y="780" width="200" height="75" rx="5" fill="white" stroke="#30a060" stroke-width="1.5"/>
+  <rect x="510" y="780" width="200" height="22" rx="5" fill="#208050"/>
+  <rect x="510" y="791" width="200" height="11" fill="#208050"/>
+  <text x="610" y="796" text-anchor="middle" font-size="11" font-weight="bold" fill="white">escalation_policies</text>
+  <text x="520" y="814" font-size="10" fill="#333">🔑 policy_id (PK)</text>
+  <text x="520" y="828" font-size="10" fill="#555">service_id → services</text>
+  <text x="520" y="842" font-size="10" fill="#555">notify_user_id → users</text>
+
+  <!-- ═══════════════════════════════════════════════════════════════ -->
+  <!-- POSTGRESQL FK LINES (internal, solid gray) -->
+  <!-- ═══════════════════════════════════════════════════════════════ -->
+
+  <!-- teams → departments -->
+  <line x1="140" y1="215" x2="140" y2="190" stroke="#4a7fc0" stroke-width="1.5" marker-end="url(#arrowBlue)"/>
+
+  <!-- users → teams -->
+  <line x1="140" y1="300" x2="140" y2="275" stroke="#4a7fc0" stroke-width="1.5" marker-end="url(#arrowBlue)"/>
+
+  <!-- role_change_log → users -->
+  <line x1="255" y1="337" x2="230" y2="337" stroke="#4a7fc0" stroke-width="1.5" marker-end="url(#arrowBlue)"/>
+
+  <!-- postmortems → incidents: from left edge of postmortems to top-right of incidents -->
+  <path d="M510,167 Q440,167 440,505 Q440,505 260,505" stroke="#9060a0" stroke-width="1.5" fill="none" stroke-dasharray="3,2" marker-end="url(#arrowPurple)"/>
+
+  <!-- action_items → postmortems -->
+  <line x1="605" y1="225" x2="605" y2="205" stroke="#9060a0" stroke-width="1.5" marker-end="url(#arrowPurple)"/>
+
+  <!-- incidents → services -->
+  <path d="M155,550 L155,760 Q155,780 155,780" stroke="#888" stroke-width="1.5" fill="none" marker-end="url(#arrowGray)"/>
+
+  <!-- incidents → users (reported_by) -->
+  <path d="M50,490 Q30,490 30,337 Q30,337 50,337" stroke="#888" stroke-width="1.5" fill="none" marker-end="url(#arrowGray)"/>
+
+  <!-- incidents → sla_config -->
+  <path d="M260,490 Q700,490 700,160 Q700,155 740,155" stroke="#888" stroke-width="1.5" fill="none" marker-end="url(#arrowGray)"/>
+
+  <!-- incident_timeline → incidents -->
+  <line x1="290" y1="497" x2="260" y2="497" stroke="#888" stroke-width="1.5" marker-end="url(#arrowGray)"/>
+
+  <!-- services → teams -->
+  <path d="M150,780 L150,760 Q150,700 150,700 Q150,630 140,630 Q140,460 140,460 Q140,280 140,275" stroke="#30a060" stroke-width="1.5" fill="none" stroke-dasharray="4,2" marker-end="url(#arrowGreen)"/>
+
+  <!-- incident_tags → incidents -->
+  <path d="M545,560 Q545,540 390,540 Q260,540 260,550" stroke="#888" stroke-width="1.2" fill="none" marker-end="url(#arrowGray)"/>
+
+  <!-- incident_tags → tags -->
+  <line x1="460" y1="585" x2="430" y2="585" stroke="#888" stroke-width="1.2" marker-end="url(#arrowGray)"/>
+
+  <!-- ═══════════════════════════════════════════════════════════════ -->
+  <!-- MONGODB COLLECTION BOXES -->
+  <!-- ═══════════════════════════════════════════════════════════════ -->
+
+  <!-- investigation_notes x=1030 y=130 -->
+  <rect x="1030" y="130" width="430" height="115" rx="5" fill="white" stroke="#30a060" stroke-width="1.5"/>
+  <rect x="1030" y="130" width="430" height="22" rx="5" fill="#1a8040"/>
+  <rect x="1030" y="141" width="430" height="11" fill="#1a8040"/>
+  <text x="1245" y="146" text-anchor="middle" font-size="11" font-weight="bold" fill="white">investigation_notes</text>
+  <text x="1040" y="164" font-size="10" fill="#555">● incident_id  (ref → incidents)</text>
+  <text x="1040" y="178" font-size="10" fill="#555">● author_id    (ref → users)</text>
+  <text x="1040" y="192" font-size="10" fill="#555">● timestamp    |  content (text)</text>
+  <text x="1040" y="206" font-size="10" fill="#555">● attachments[]  |  tags[]</text>
+  <text x="1040" y="220" font-size="10" fill="#888" font-style="italic">Index: (incident_id, created_at DESC)</text>
+  <text x="1040" y="234" font-size="10" fill="#888" font-style="italic">Text index: content</text>
+
+  <!-- metric_snapshots x=1030 y=270 -->
+  <rect x="1030" y="270" width="430" height="115" rx="5" fill="white" stroke="#30a060" stroke-width="1.5"/>
+  <rect x="1030" y="270" width="430" height="22" rx="5" fill="#1a8040"/>
+  <rect x="1030" y="281" width="430" height="11" fill="#1a8040"/>
+  <text x="1245" y="286" text-anchor="middle" font-size="11" font-weight="bold" fill="white">metric_snapshots</text>
+  <text x="1040" y="304" font-size="10" fill="#555">● incident_id  (ref → incidents)</text>
+  <text x="1040" y="318" font-size="10" fill="#555">● service_id   (ref → services)</text>
+  <text x="1040" y="332" font-size="10" fill="#555">● captured_at  |  snapshot_type</text>
+  <text x="1040" y="346" font-size="10" fill="#555">● metrics{}    (CPU, memory, latency, error_rate…)</text>
+  <text x="1040" y="360" font-size="10" fill="#888" font-style="italic">Index: (incident_id), (incident_id, timestamp DESC)</text>
+  <text x="1040" y="374" font-size="10" fill="#888" font-style="italic">Schema-flexible per service type</text>
+
+  <!-- log_snippets x=1030 y=410 -->
+  <rect x="1030" y="410" width="430" height="115" rx="5" fill="white" stroke="#30a060" stroke-width="1.5"/>
+  <rect x="1030" y="410" width="430" height="22" rx="5" fill="#1a8040"/>
+  <rect x="1030" y="421" width="430" height="11" fill="#1a8040"/>
+  <text x="1245" y="426" text-anchor="middle" font-size="11" font-weight="bold" fill="white">log_snippets</text>
+  <text x="1040" y="444" font-size="10" fill="#555">● incident_id  (ref → incidents)</text>
+  <text x="1040" y="458" font-size="10" fill="#555">● service_id   (ref → services)</text>
+  <text x="1040" y="472" font-size="10" fill="#555">● log_level    (DEBUG/INFO/WARN/ERROR/FATAL)</text>
+  <text x="1040" y="486" font-size="10" fill="#555">● timestamp  |  message  |  source</text>
+  <text x="1040" y="500" font-size="10" fill="#888" font-style="italic">Index: (incident_id), (incident_id, log_level)</text>
+  <text x="1040" y="514" font-size="10" fill="#888" font-style="italic">Text index: message</text>
+
+  <!-- similar_incidents_cache x=1030 y=550 -->
+  <rect x="1030" y="550" width="430" height="95" rx="5" fill="#fffbf0" stroke="#d0a020" stroke-width="1.5" stroke-dasharray="5,3"/>
+  <rect x="1030" y="550" width="430" height="22" rx="5" fill="#b08010"/>
+  <rect x="1030" y="561" width="430" height="11" fill="#b08010"/>
+  <text x="1245" y="566" text-anchor="middle" font-size="11" font-weight="bold" fill="white">similar_incidents_cache  ⏱ TTL</text>
+  <text x="1040" y="584" font-size="10" fill="#555">● incident_id  (UNIQUE index)</text>
+  <text x="1040" y="598" font-size="10" fill="#555">● results[]    (scored similar incident list)</text>
+  <text x="1040" y="612" font-size="10" fill="#555">● cached_at    (TTL: 3600 s)</text>
+  <text x="1040" y="626" font-size="10" fill="#888" font-style="italic">Application cache for sp_find_similar() results</text>
+  <text x="1040" y="638" font-size="10" fill="#888" font-style="italic">Expires automatically via MongoDB TTL index</text>
+
+  <!-- ═══════════════════════════════════════════════════════════════ -->
+  <!-- CROSS-DB DOTTED LINES (orange/red) -->
+  <!-- ═══════════════════════════════════════════════════════════════ -->
+
+  <!-- Label box for cross-db links -->
+  <rect x="725" y="660" width="280" height="22" rx="4" fill="#fff3e0" stroke="#e06000" stroke-width="1"/>
+  <text x="865" y="675" text-anchor="middle" font-size="10" fill="#b04000" font-style="italic">— — — Application-level join (no FK constraint)</text>
+
+  <!-- investigation_notes.incident_id → incidents -->
+  <path d="M1030,165 Q980,165 980,505 Q980,505 260,505" stroke="#e05000" stroke-width="1.5" fill="none" stroke-dasharray="6,4" marker-end="url(#arrowOrange)"/>
+
+  <!-- investigation_notes.author_id → users -->
+  <path d="M1030,179 Q990,179 990,340 Q990,340 230,340" stroke="#e05000" stroke-width="1.5" fill="none" stroke-dasharray="6,4" marker-end="url(#arrowOrange)"/>
+
+  <!-- metric_snapshots.incident_id → incidents -->
+  <path d="M1030,305 Q995,305 995,510 Q995,510 260,510" stroke="#e07000" stroke-width="1.5" fill="none" stroke-dasharray="6,4" marker-end="url(#arrowOrange)"/>
+
+  <!-- metric_snapshots.service_id → services -->
+  <path d="M1030,319 Q1005,319 1005,830 Q1005,830 250,830" stroke="#e07000" stroke-width="1.5" fill="none" stroke-dasharray="6,4" marker-end="url(#arrowOrange)"/>
+
+  <!-- log_snippets.incident_id → incidents -->
+  <path d="M1030,445 Q1000,445 1000,515 Q1000,515 260,515" stroke="#e09000" stroke-width="1.5" fill="none" stroke-dasharray="6,4" marker-end="url(#arrowOrange)"/>
+
+  <!-- log_snippets.service_id → services -->
+  <path d="M1030,459 Q1010,459 1010,840 Q1010,840 250,840" stroke="#e09000" stroke-width="1.5" fill="none" stroke-dasharray="6,4" marker-end="url(#arrowOrange)"/>
+
+  <!-- ═══════════════════════════════════════════════════════════════ -->
+  <!-- ARROW MARKERS -->
+  <!-- ═══════════════════════════════════════════════════════════════ -->
+  <defs>
+    <marker id="arrowBlue" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L8,3 z" fill="#4a7fc0"/>
+    </marker>
+    <marker id="arrowPurple" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L8,3 z" fill="#9060a0"/>
+    </marker>
+    <marker id="arrowGray" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L8,3 z" fill="#888"/>
+    </marker>
+    <marker id="arrowGreen" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L8,3 z" fill="#30a060"/>
+    </marker>
+    <marker id="arrowOrange" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L8,3 z" fill="#e05000"/>
+    </marker>
+  </defs>
+
+  <!-- ═══════════════════════════════════════════════════════════════ -->
+  <!-- LEGEND -->
+  <!-- ═══════════════════════════════════════════════════════════════ -->
+  <rect x="730" y="320" width="240" height="385" rx="6" fill="white" stroke="#ccc" stroke-width="1"/>
+  <rect x="730" y="320" width="240" height="22" rx="6" fill="#555"/>
+  <rect x="730" y="331" width="240" height="11" fill="#555"/>
+  <text x="850" y="336" text-anchor="middle" font-size="11" font-weight="bold" fill="white">Legend</text>
+
+  <!-- PG table -->
+  <rect x="745" y="352" width="16" height="12" rx="2" fill="white" stroke="#4a7fc0" stroke-width="1.5"/>
+  <rect x="745" y="352" width="16" height="5" rx="2" fill="#4a7fc0"/>
+  <text x="768" y="363" font-size="10" fill="#333">PostgreSQL table</text>
+
+  <!-- PM table -->
+  <rect x="745" y="372" width="16" height="12" rx="2" fill="white" stroke="#c060a0" stroke-width="1.5"/>
+  <rect x="745" y="372" width="16" height="5" rx="2" fill="#b050a0"/>
+  <text x="768" y="383" font-size="10" fill="#333">Post-mortem table</text>
+
+  <!-- Service table -->
+  <rect x="745" y="392" width="16" height="12" rx="2" fill="white" stroke="#30a060" stroke-width="1.5"/>
+  <rect x="745" y="392" width="16" height="5" rx="2" fill="#208050"/>
+  <text x="768" y="403" font-size="10" fill="#333">Service table</text>
+
+  <!-- Incident table -->
+  <rect x="745" y="412" width="16" height="12" rx="2" fill="white" stroke="#d0a000" stroke-width="2"/>
+  <rect x="745" y="412" width="16" height="5" rx="2" fill="#c09000"/>
+  <text x="768" y="423" font-size="10" fill="#333">Incident core table</text>
+
+  <!-- Config table -->
+  <rect x="745" y="432" width="16" height="12" rx="2" fill="white" stroke="#8060c0" stroke-width="1.5"/>
+  <rect x="745" y="432" width="16" height="5" rx="2" fill="#7050b0"/>
+  <text x="768" y="443" font-size="10" fill="#333">Config / Analytics</text>
+
+  <!-- Materialized view -->
+  <rect x="745" y="452" width="16" height="12" rx="2" fill="#f8f0ff" stroke="#9070c0" stroke-width="1.5" stroke-dasharray="4,2"/>
+  <text x="768" y="463" font-size="10" fill="#333">Materialized view</text>
+
+  <!-- MongoDB collection -->
+  <rect x="745" y="472" width="16" height="12" rx="2" fill="white" stroke="#1a8040" stroke-width="1.5"/>
+  <rect x="745" y="472" width="16" height="5" rx="2" fill="#1a8040"/>
+  <text x="768" y="483" font-size="10" fill="#333">MongoDB collection</text>
+
+  <!-- MongoDB cache -->
+  <rect x="745" y="492" width="16" height="12" rx="2" fill="#fffbf0" stroke="#d0a020" stroke-width="1.5" stroke-dasharray="4,2"/>
+  <text x="768" y="503" font-size="10" fill="#333">MongoDB TTL cache</text>
+
+  <!-- separator -->
+  <line x1="745" y1="515" x2="960" y2="515" stroke="#ddd" stroke-width="1"/>
+
+  <!-- FK line -->
+  <line x1="745" y1="530" x2="761" y2="530" stroke="#4a7fc0" stroke-width="1.5" marker-end="url(#arrowBlue)"/>
+  <text x="768" y="534" font-size="10" fill="#333">FK relationship (PG internal)</text>
+
+  <!-- cross-db line -->
+  <line x1="745" y1="550" x2="761" y2="550" stroke="#e05000" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#arrowOrange)"/>
+  <text x="768" y="554" font-size="10" fill="#333">App-level cross-DB join</text>
+
+  <!-- service link -->
+  <line x1="745" y1="570" x2="761" y2="570" stroke="#30a060" stroke-width="1.5" stroke-dasharray="4,2" marker-end="url(#arrowGreen)"/>
+  <text x="768" y="574" font-size="10" fill="#333">services → teams FK</text>
+
+  <!-- separator -->
+  <line x1="745" y1="588" x2="960" y2="588" stroke="#ddd" stroke-width="1"/>
+
+  <!-- Trigger note -->
+  <text x="745" y="604" font-size="10" fill="#555" font-weight="bold">Triggers (3):</text>
+  <text x="745" y="618" font-size="10" fill="#555">trg_incident_audit</text>
+  <text x="745" y="632" font-size="10" fill="#555">trg_incident_created</text>
+  <text x="745" y="646" font-size="10" fill="#555">trg_incident_status_change</text>
+
+  <!-- separator -->
+  <line x1="745" y1="658" x2="960" y2="658" stroke="#ddd" stroke-width="1"/>
+
+  <text x="745" y="674" font-size="10" fill="#555" font-weight="bold">Functions (3):</text>
+  <text x="745" y="688" font-size="10" fill="#555">fn_compute_mttr()</text>
+  <text x="745" y="702" font-size="10" fill="#555">fn_sla_status()</text>
+  <text x="745" y="716" font-size="10" fill="#555">fn_impact_blast_radius()</text>
+
+  <!-- separator -->
+  <line x1="745" y1="728" x2="960" y2="728" stroke="#ddd" stroke-width="1"/>
+
+  <text x="745" y="744" font-size="10" fill="#555" font-weight="bold">Stored Procedures (2):</text>
+  <text x="745" y="758" font-size="10" fill="#555">sp_check_escalations()</text>
+  <text x="745" y="772" font-size="10" fill="#555">sp_find_similar()</text>
+  <text x="745" y="786" font-size="10" fill="#888" font-style="italic">Results cached → similar_incidents_cache</text>
+
+  <!-- ═══════════════════════════════════════════════════════════════ -->
+  <!-- FOOTER -->
+  <!-- ═══════════════════════════════════════════════════════════════ -->
+  <text x="750" y="960" text-anchor="middle" font-size="10" fill="#aaa">CS-236 Advanced Database Management Systems | NUST SEECS | Spring 2026</text>
+
+</svg>

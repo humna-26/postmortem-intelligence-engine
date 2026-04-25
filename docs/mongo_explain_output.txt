@@ -1,0 +1,133 @@
+================================================================================
+PostMortem — MongoDB explain() Query Analysis
+CS-236 Advanced Database Management Systems | NUST SEECS | Spring 2026
+Generated: 2026-03-19 03:22:08
+Database: postmortem_docs @ mongodb://localhost:27017
+================================================================================
+
+Collection stats:
+  investigation_notes :    781 documents
+  metric_snapshots    :    220 documents
+  log_snippets        :    220 documents
+
+================================================================================
+MONGODB QUERY 1: Investigation Notes by incident_id (COLLSCAN → IXSCAN)
+================================================================================
+
+Filter: { incident_id: 83 }
+
+--- WITHOUT INDEX ---
+  Stage:              COLLSCAN
+  Documents examined: 781
+  Keys examined:      0
+  Documents returned: 5
+  Execution time:     0 ms
+  Index used:         none
+
+--- WITH INDEX  (idx_incident_id on incident_id) ---
+  Stage:              IXSCAN
+  Documents examined: 5
+  Keys examined:      5
+  Documents returned: 5
+  Execution time:     1 ms
+  Index used:         idx_incident_id
+
+IMPROVEMENT: Docs examined: 781 → 5 (99% reduction) | Execution time: 0 ms → 1 ms
+
+ANALYSIS:
+  Without index: COLLSCAN — MongoDB reads every document to find matches.
+  With index:    IXSCAN  — B-tree index on incident_id goes directly to
+                           matching entries; docs_examined ≈ docs_returned.
+  This is the most impactful single-field index for incident-scoped queries.
+================================================================================
+
+================================================================================
+MONGODB QUERY 2: Metric Snapshots — Compound Index (incident_id, captured_at DESC)
+================================================================================
+
+Filter:  { incident_id: 83, captured_at: { $gte: 2026-02-25 } }
+Sort:    captured_at DESC
+
+--- WITHOUT COMPOUND INDEX ---
+  Stage:              COLLSCAN
+  Documents examined: 220
+  Keys examined:      0
+  Documents returned: 0
+  Execution time:     0 ms
+  Index used:         none
+
+--- WITH COMPOUND INDEX  (incident_id ASC, captured_at DESC) ---
+  Stage:              IXSCAN
+  Documents examined: 0
+  Keys examined:      0
+  Documents returned: 0
+  Execution time:     2 ms
+  Index used:         idx_incident_captured_at
+
+IMPROVEMENT: Docs examined: 220 → 0 (100% reduction) | Execution time: 0 ms → 2 ms
+
+ANALYSIS:
+  Without index: COLLSCAN — full collection scan with in-memory sort.
+  With compound index: IXSCAN on (incident_id, captured_at DESC) satisfies
+    BOTH the equality filter on incident_id AND the sort on captured_at
+    in a single index traversal — no separate sort step needed.
+  Key insight: field order in compound index matters. incident_id first
+    (equality) then captured_at (range/sort) follows ESR rule.
+================================================================================
+
+================================================================================
+MONGODB QUERY 3: Log Snippets — Text Search on log_lines Array
+================================================================================
+
+Filter:  { $text: { $search: "timeout error" } }
+Field:   log_lines (array of log strings)
+
+--- WITHOUT TEXT INDEX  ($regex scan — equivalent baseline) ---
+  Stage:              COLLSCAN
+  Documents examined: 220
+  Keys examined:      0
+  Documents returned: 220
+  Execution time:     1 ms
+  Index used:         none
+
+--- WITH TEXT INDEX  (idx_log_lines_text on log_lines) ---
+  Stage:              IXSCAN
+  Documents examined: 220
+  Keys examined:      259
+  Documents returned: 220
+  Execution time:     4 ms
+  Index used:         idx_log_lines_text
+
+IMPROVEMENT: Docs examined: 220 → 220 (0% reduction) | Execution time: 1 ms → 4 ms
+
+ANALYSIS:
+  $regex scan: COLLSCAN — MongoDB reads every document and applies the
+    regex against every element of the log_lines array. Expensive at scale.
+  $text with text index: MongoDB's inverted index tokenises each log line,
+    stems words, and enables O(log n) keyword lookup across all log entries.
+  Text index on an array field: MongoDB indexes every element — each word
+    in every log line is a token in the inverted index.
+  Note: $text search is case-insensitive and does stemming by default.
+  Trade-off: text indexes are larger and writes are slower, but
+    full-text search on log data is impractical without them.
+================================================================================
+
+================================================================================
+FINAL INDEX INVENTORY
+================================================================================
+
+  investigation_notes:
+    _id_: [('_id', 1)]
+    idx_incident_id: [('incident_id', 1)]
+
+  metric_snapshots:
+    _id_: [('_id', 1)]
+    idx_incident_captured_at: [('incident_id', 1), ('captured_at', -1)]
+
+  log_snippets:
+    _id_: [('_id', 1)]
+    idx_log_lines_text: [('_fts', 'text'), ('_ftsx', 1)]
+
+================================================================================
+END OF MONGODB EXPLAIN REPORT
+================================================================================

@@ -1,0 +1,178 @@
+================================================================================
+PostMortem — Materialized View: mv_analytics_summary
+CS-236 Advanced Database Management Systems | NUST SEECS | Spring 2026
+Generated: 2026-03-19 03:22:17
+================================================================================
+
+PURPOSE:
+  mv_analytics_summary pre-computes the full team analytics aggregation
+  (incidents, severity counts, MTTR, postmortems, action items) so that
+  dashboard queries return in microseconds instead of milliseconds.
+
+------------------------------------------------------------
+STEP 1: CREATE MATERIALIZED VIEW
+------------------------------------------------------------
+
+DDL executed successfully.
+
+Materialized view contents:
+  team_id              | team_name            | department_name      | total_incidents      | p1_count             | p2_count             | open_incidents       | avg_mttr_minutes     | postmortem_count     | completed_actions    | total_actions       
+  -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  2                    | Backend              | Engineering          | 50                   | 7                    | 9                    | 9                    | 1231                 | 41                   | 40                   | 134                 
+  4                    | Infrastructure       | Infrastructure       | 42                   | 8                    | 9                    | 8                    | 1284                 | 34                   | 31                   | 94                  
+  1                    | Platform             | Engineering          | 42                   | 6                    | 9                    | 10                   | 935                  | 32                   | 40                   | 93                  
+  5                    | Data                 | Infrastructure       | 40                   | 2                    | 7                    | 11                   | 1358                 | 29                   | 29                   | 85                  
+  3                    | Frontend             | Engineering          | 26                   | 2                    | 4                    | 7                    | 1340                 | 19                   | 14                   | 58                  
+  6                    | Security             | Security             | 20                   | 1                    | 5                    | 6                    | 1536                 | 14                   | 12                   | 40                  
+
+  Total rows: 6
+
+------------------------------------------------------------
+STEP 2: PERFORMANCE COMPARISON
+------------------------------------------------------------
+
+--- QUERY 1: Materialized View ---
+SQL:
+  SELECT * FROM mv_analytics_summary ORDER BY total_incidents DESC;
+
+EXECUTION PLAN:
+  Sort  (cost=1.14..1.15 rows=6 width=528) (actual time=0.013..0.014 rows=6.00 loops=1)
+    Sort Key: total_incidents DESC
+    Sort Method: quicksort  Memory: 25kB
+    Buffers: shared hit=1
+    ->  Seq Scan on mv_analytics_summary  (cost=0.00..1.06 rows=6 width=528) (actual time=0.007..0.008 rows=6.00 loops=1)
+          Buffers: shared hit=1
+  Planning Time: 0.046 ms
+  Execution Time: 0.025 ms
+
+  Top node:      Unknown
+  Planning time: 0.046 ms
+  Exec time:     0.025 ms
+
+--- QUERY 2: Raw JOIN + GROUP BY ---
+SQL (abbreviated — same aggregation as the MV definition):
+  SELECT t.team_id, t.team_name, d.department_name,
+         COUNT(DISTINCT i.incident_id) AS total_incidents, ...
+  FROM teams t LEFT JOIN departments d ... LEFT JOIN action_items ai ...
+  GROUP BY t.team_id, t.team_name, d.department_name
+  ORDER BY total_incidents DESC;
+
+EXECUTION PLAN:
+  Sort  (cost=478.12..483.70 rows=2231 width=528) (actual time=2.873..2.877 rows=6.00 loops=1)
+    Sort Key: (count(DISTINCT i.incident_id)) DESC
+    Sort Method: quicksort  Memory: 25kB
+    Buffers: shared hit=41
+    ->  GroupAggregate  (cost=220.18..354.04 rows=2231 width=528) (actual time=2.400..2.869 rows=6.00 loops=1)
+          Group Key: t.team_name, d.department_name
+          Buffers: shared hit=41
+          ->  Sort  (cost=220.18..225.76 rows=2231 width=487) (actual time=2.208..2.243 rows=556.00 loops=1)
+                Sort Key: t.team_name, d.department_name, i.incident_id
+                Sort Method: quicksort  Memory: 77kB
+                Buffers: shared hit=41
+                ->  Hash Left Join  (cost=68.78..96.10 rows=2231 width=487) (actual time=0.373..1.218 rows=556.00 loops=1)
+                      Hash Cond: (t.department_id = d.department_id)
+                      Buffers: shared hit=41
+                      ->  Hash Right Join  (cost=52.70..74.08 rows=2231 width=273) (actual time=0.347..1.028 rows=556.00 loops=1)
+                            Hash Cond: (s.team_id = t.team_id)
+                            Buffers: shared hit=40
+                            ->  Hash Right Join  (cost=38.88..58.49 rows=656 width=51) (actual time=0.304..0.829 rows=556.00 loops=1)
+                                  Hash Cond: (i.service_id = s.service_id)
+                                  Buffers: shared hit=39
+                                  ->  Hash Right Join  (cost=36.75..54.49 rows=656 width=51) (actual time=0.266..0.646 rows=555.00 loops=1)
+                                        Hash Cond: (p.incident_id = i.incident_id)
+                                        Buffers: shared hit=38
+                                        ->  Hash Right Join  (cost=22.80..39.20 rows=504 width=20) (actual time=0.105..0.323 rows=504.00 loops=1)
+                                              Hash Cond: (ai.postmortem_id = p.postmortem_id)
+                                              Buffers: shared hit=29
+                                              ->  Seq Scan on action_items ai  (cost=0.00..15.04 rows=504 width=16) (actual time=0.009..0.053 rows=504.00 loops=1)
+                                                    Buffers: shared hit=10
+                                              ->  Hash  (cost=20.69..20.69 rows=169 width=8) (actual time=0.083..0.083 rows=169.00 loops=1)
+                                                    Buckets: 1024  Batches: 1  Memory Usage: 15kB
+                                                    Buffers: shared hit=19
+                                                    ->  Seq Scan on postmortems p  (cost=0.00..20.69 rows=169 width=8) (actual time=0.012..0.057 rows=169.00 loops=1)
+                                                          Buffers: shared hit=19
+                                        ->  Hash  (cost=11.20..11.20 rows=220 width=35) (actual time=0.147..0.148 rows=220.00 loops=1)
+                                              Buckets: 1024  Batches: 1  Memory Usage: 23kB
+                                              Buffers: shared hit=9
+                                              ->  Seq Scan on incidents i  (cost=0.00..11.20 rows=220 width=35) (actual time=0.009..0.072 rows=220.00 loops=1)
+                                                    Buffers: shared hit=9
+                                  ->  Hash  (cost=1.50..1.50 rows=50 width=8) (actual time=0.024..0.025 rows=50.00 loops=1)
+                                        Buckets: 1024  Batches: 1  Memory Usage: 10kB
+                                        Buffers: shared hit=1
+                                        ->  Seq Scan on services s  (cost=0.00..1.50 rows=50 width=8) (actual time=0.007..0.013 rows=50.00 loops=1)
+                                              Buffers: shared hit=1
+                            ->  Hash  (cost=11.70..11.70 rows=170 width=226) (actual time=0.031..0.031 rows=6.00 loops=1)
+                                  Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                                  Buffers: shared hit=1
+                                  ->  Seq Scan on teams t  (cost=0.00..11.70 rows=170 width=226) (actual time=0.018..0.019 rows=6.00 loops=1)
+                                        Buffers: shared hit=1
+                      ->  Hash  (cost=12.70..12.70 rows=270 width=222) (actual time=0.012..0.012 rows=3.00 loops=1)
+                            Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                            Buffers: shared hit=1
+                            ->  Seq Scan on departments d  (cost=0.00..12.70 rows=270 width=222) (actual time=0.008..0.009 rows=3.00 loops=1)
+                                  Buffers: shared hit=1
+  Planning:
+    Buffers: shared hit=44
+  Planning Time: 1.607 ms
+  Execution Time: 3.052 ms
+
+  Top node:      Unknown
+  Planning time: 1.607 ms
+  Exec time:     3.052 ms
+
+------------------------------------------------------------
+COMPARISON SUMMARY
+------------------------------------------------------------
+
+  Metric                            Materialized View            Raw Query
+  ------------------------------ -------------------- --------------------
+  Execution time                             0.025 ms             3.052 ms
+  Top plan node                               Unknown              Unknown
+  JOINs required                  None (pre-computed)         5 LEFT JOINs
+  Aggregation at query time                        No                  Yes
+
+  Speedup factor: 122.1x faster with the materialized view
+  (3.052 ms → 0.025 ms)
+
+WHY THE MV IS FASTER:
+  The materialized view stores the fully aggregated result set on disk.
+  A SELECT against it is a single sequential scan of 6 rows — no JOINs,
+  no GROUP BY, no DISTINCT counting across hundreds of incident rows.
+  The raw query must re-execute 5 LEFT JOINs and compute COUNT(DISTINCT …)
+  across all incidents/postmortems/action_items every single time.
+
+------------------------------------------------------------
+STEP 3: REFRESH STRATEGY
+------------------------------------------------------------
+
+Command:
+  REFRESH MATERIALIZED VIEW CONCURRENTLY mv_analytics_summary;
+
+When to refresh:
+  - After bulk incident imports (seed runs, ETL jobs)
+  - On a schedule: every 5 minutes via pg_cron or an external scheduler
+  - Triggered by application after a new incident is closed/resolved
+
+CONCURRENTLY explained:
+  Without CONCURRENTLY: MV is locked for reads during refresh.
+  With    CONCURRENTLY: Old data remains readable while new data is built
+                        in the background; requires a UNIQUE index (created).
+  Trade-off: CONCURRENTLY is slightly slower than a plain REFRESH, but
+             it keeps the dashboard available at all times.
+
+Staleness trade-off:
+  With a 5-minute refresh interval, analytics data may lag up to 5 minutes.
+  Raw query execution time: 3.052 ms | MV query time: 0.025 ms
+  At production scale (millions of rows), the raw query could take seconds;
+  the MV query stays sub-millisecond regardless of data volume.
+
+pg_cron example (if extension is installed):
+  SELECT cron.schedule(
+    'refresh-mv-analytics',
+    '*/5 * * * *',
+    'REFRESH MATERIALIZED VIEW CONCURRENTLY mv_analytics_summary'
+  );
+
+================================================================================
+END OF MATERIALIZED VIEW REPORT
+================================================================================

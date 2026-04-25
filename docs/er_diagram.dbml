@@ -1,0 +1,254 @@
+// PostMortem — ER Diagram (DBML)
+// Paste into https://dbdiagram.io to render the diagram.
+// CS-236 Advanced Database Management Systems | NUST SEECS | Spring 2026
+
+// ============================================================
+// NOTE: Circular FK between departments and users
+// departments.manager_id -> users.user_id is added via ALTER TABLE
+// after users is created, because users.team_id -> teams.team_id
+// and teams.department_id -> departments.department_id.
+// ============================================================
+
+Table departments {
+  department_id   serial       [pk, increment]
+  department_name varchar(100) [unique, not null]
+  description     text
+  manager_id      integer      [ref: > users.user_id, note: "Added via ALTER TABLE after users"]
+  created_at      timestamptz  [default: `now()`]
+
+  indexes {
+    manager_id [name: "idx_departments_manager"]
+  }
+}
+
+Table teams {
+  team_id       serial       [pk, increment]
+  team_name     varchar(100) [unique, not null]
+  slack_channel varchar(100)
+  department_id integer      [ref: > departments.department_id]
+  created_at    timestamp    [not null, default: `CURRENT_TIMESTAMP`]
+
+  indexes {
+    department_id [name: "idx_teams_department"]
+  }
+}
+
+Table users {
+  user_id       serial       [pk, increment]
+  email         varchar(255) [unique, not null]
+  full_name     varchar(150) [not null]
+  role          varchar(50)  [not null, note: "CHECK: engineer | senior_engineer | lead | manager | admin"]
+  team_id       integer      [ref: > teams.team_id]
+  is_active     boolean      [not null, default: true]
+  created_at    timestamp    [not null, default: `CURRENT_TIMESTAMP`]
+  password_hash varchar(255) [note: "bcrypt hash; added via ALTER TABLE migration"]
+
+  indexes {
+    team_id [name: "idx_users_team"]
+    role    [name: "idx_users_role"]
+  }
+}
+
+Table role_change_log {
+  log_id      serial      [pk, increment]
+  user_id     integer     [not null, ref: > users.user_id]
+  old_role    varchar(20) [not null]
+  new_role    varchar(20) [not null]
+  old_team_id integer     [ref: > teams.team_id]
+  new_team_id integer     [ref: > teams.team_id]
+  changed_by  integer     [not null, ref: > users.user_id]
+  reason      text
+  created_at  timestamptz [default: `now()`]
+
+  indexes {
+    (user_id, created_at) [name: "idx_role_change_log_user"]
+    changed_by            [name: "idx_role_change_log_changed_by"]
+  }
+}
+
+Table services {
+  service_id   serial       [pk, increment]
+  service_name varchar(150) [unique, not null]
+  description  text
+  team_id      integer      [not null, ref: > teams.team_id]
+  criticality  varchar(20)  [not null, note: "CHECK: critical | high | medium | low"]
+  status       varchar(20)  [not null, default: "active", note: "CHECK: active | degraded | down | maintenance | decommissioned"]
+  created_at   timestamp    [not null, default: `CURRENT_TIMESTAMP`]
+
+  indexes {
+    team_id     [name: "idx_services_team"]
+    criticality [name: "idx_services_criticality"]
+  }
+}
+
+Table service_dependencies {
+  dependency_id   serial      [pk, increment]
+  upstream_id     integer     [not null, ref: > services.service_id]
+  downstream_id   integer     [not null, ref: > services.service_id]
+  dependency_type varchar(50) [not null, default: "runtime", note: "CHECK: runtime | data | auth | config | messaging"]
+  created_at      timestamp   [not null, default: `CURRENT_TIMESTAMP`]
+
+  indexes {
+    upstream_id   [name: "idx_deps_upstream"]
+    downstream_id [name: "idx_deps_downstream"]
+    (upstream_id, downstream_id) [unique, name: "uq_dependency_pair"]
+  }
+
+  note: "CONSTRAINT chk_no_self_dependency: upstream_id != downstream_id"
+}
+
+Table sla_config {
+  severity             varchar(2) [pk, note: "CHECK: P1 | P2 | P3 | P4"]
+  max_acknowledge_min  integer    [not null]
+  max_resolve_min      integer    [not null]
+
+  note: "Seeded: P1(15/60), P2(30/240), P3(120/1440), P4(480/4320)"
+}
+
+Table incidents {
+  incident_id     serial       [pk, increment]
+  title           varchar(300) [not null]
+  description     text
+  severity        varchar(2)   [not null, ref: > sla_config.severity, note: "CHECK: P1 | P2 | P3 | P4"]
+  status          varchar(20)  [not null, default: "open", note: "CHECK: open | acknowledged | investigating | resolved | closed"]
+  service_id      integer      [not null, ref: > services.service_id]
+  reported_by     integer      [not null, ref: > users.user_id]
+  assigned_to     integer      [ref: > users.user_id]
+  detected_at     timestamp    [not null, default: `CURRENT_TIMESTAMP`]
+  acknowledged_at timestamp
+  resolved_at     timestamp
+  closed_at       timestamp
+  created_at      timestamp    [not null, default: `CURRENT_TIMESTAMP`]
+
+  indexes {
+    (service_id, status, created_at) [name: "idx_incidents_service_status"]
+    (status, severity, detected_at)  [name: "idx_incidents_active", note: "Partial: WHERE status NOT IN ('closed')"]
+    (severity, detected_at)          [name: "idx_incidents_severity_date"]
+    assigned_to                      [name: "idx_incidents_assigned", note: "Partial: WHERE assigned_to IS NOT NULL"]
+  }
+}
+
+Table incident_timeline {
+  event_id    serial      [pk, increment]
+  incident_id integer     [not null, ref: > incidents.incident_id]
+  user_id     integer     [ref: > users.user_id]
+  event_type  varchar(50) [not null, note: "CHECK: created | acknowledged | assigned | escalated | status_change | severity_change | comment | investigation_update | resolved | closed | action_item_created | postmortem_published"]
+  description text        [not null]
+  created_at  timestamp   [not null, default: `CURRENT_TIMESTAMP`]
+
+  indexes {
+    (incident_id, created_at) [name: "idx_timeline_incident"]
+  }
+}
+
+Table postmortems {
+  postmortem_id      serial      [pk, increment]
+  incident_id        integer     [not null, unique, ref: - incidents.incident_id, note: "1-to-1 via UNIQUE"]
+  summary            text        [not null]
+  root_cause         text        [not null]
+  impact_description text
+  lessons_learned    text
+  author_id          integer     [not null, ref: > users.user_id]
+  status             varchar(20) [not null, default: "draft", note: "CHECK: draft | in_review | published"]
+  created_at         timestamp   [not null, default: `CURRENT_TIMESTAMP`]
+  published_at       timestamp
+
+  indexes {
+    author_id [name: "idx_postmortems_author"]
+    status    [name: "idx_postmortems_status"]
+  }
+}
+
+Table action_items {
+  action_id     serial      [pk, increment]
+  postmortem_id integer     [not null, ref: > postmortems.postmortem_id]
+  description   text        [not null]
+  assignee_id   integer     [not null, ref: > users.user_id]
+  priority      varchar(10) [not null, default: "medium", note: "CHECK: critical | high | medium | low"]
+  status        varchar(20) [not null, default: "open", note: "CHECK: open | in_progress | completed | cancelled"]
+  deadline      date        [not null]
+  completed_at  timestamp
+  created_at    timestamp   [not null, default: `CURRENT_TIMESTAMP`]
+
+  indexes {
+    postmortem_id          [name: "idx_action_items_postmortem"]
+    (assignee_id, status)  [name: "idx_action_items_assignee"]
+    (deadline, status)     [name: "idx_action_items_overdue", note: "Partial: WHERE status NOT IN ('completed','cancelled')"]
+  }
+}
+
+Table tags {
+  tag_id   serial       [pk, increment]
+  tag_name varchar(100) [unique, not null]
+
+  note: "Seeded: deployment, network, database, config-change, timeout, memory-leak, disk-full, certificate, dns, load-balancer, third-party, scaling, security, data-corruption, cascading-failure"
+}
+
+Table incident_tags {
+  incident_id integer [not null, ref: > incidents.incident_id]
+  tag_id      integer [not null, ref: > tags.tag_id]
+
+  indexes {
+    (incident_id, tag_id) [pk]
+    tag_id                [name: "idx_incident_tags_tag"]
+  }
+}
+
+Table escalation_policies {
+  policy_id            serial   [pk, increment]
+  service_id           integer  [not null, ref: > services.service_id]
+  escalation_level     integer  [not null, note: "CHECK: 1 to 5"]
+  notify_user_id       integer  [not null, ref: > users.user_id]
+  notify_after_minutes integer  [not null, note: "CHECK: > 0"]
+
+  indexes {
+    (service_id, escalation_level) [unique, name: "uq_service_level"]
+    (service_id, escalation_level) [name: "idx_escalation_service"]
+  }
+}
+
+Table incident_audit_log {
+  log_id        serial      [pk, increment]
+  incident_id   integer     [not null, ref: > incidents.incident_id]
+  field_changed varchar(50) [not null]
+  old_value     text
+  new_value     text
+  changed_by    integer     [ref: > users.user_id]
+  changed_at    timestamp   [not null, default: `CURRENT_TIMESTAMP`]
+
+  indexes {
+    (incident_id, changed_at) [name: "idx_audit_incident"]
+  }
+}
+
+// ============================================================
+// MATERIALIZED VIEW: mv_analytics_summary
+// Pre-computed per-team incident/postmortem/action-item stats.
+// Refresh: REFRESH MATERIALIZED VIEW CONCURRENTLY mv_analytics_summary;
+//
+// Columns:
+//   team_id, team_name, department_name,
+//   total_incidents, p1_count, p2_count, open_incidents,
+//   avg_mttr_minutes, postmortem_count,
+//   completed_actions, total_actions
+//
+// Joins: teams -> departments, services, incidents, postmortems, action_items
+// Unique index on team_id (required for CONCURRENTLY refresh)
+// ============================================================
+
+// ============================================================
+// MONGODB COLLECTIONS (documented as notes — not relational)
+//
+// Collection: investigation_notes
+//   { incident_id, author_id, timestamp, content, attachments[] }
+//   Indexes: incident_id, author_id, text(content)
+//
+// Collection: metric_snapshots
+//   { incident_id, service_id, captured_at, metrics{} }
+//   Schema varies per service type (CPU/memory/latency/error_rate/etc.)
+//   Indexes: incident_id, service_id, captured_at
+//
+// Collection: log_snippets
+//   { incident_id, service_id, log_level, timestamp, message, source }
+//   Indexes: incident_id, (service_id, log_level), text(message)
+// ============================================================

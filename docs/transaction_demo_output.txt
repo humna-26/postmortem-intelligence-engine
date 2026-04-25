@@ -1,0 +1,99 @@
+================================================================================
+TRANSACTION DEMO: SERIALIZABLE Isolation Level
+PostMortem — CS-236 Advanced Database Management Systems
+NUST SEECS | Spring 2026
+Generated: 2026-03-19 03:15:52
+================================================================================
+
+Scenario overview: Two concurrent users attempt identical write operations
+on the same row. With SERIALIZABLE isolation, PostgreSQL's SSI (Serializable
+Snapshot Isolation) detects the conflict and aborts the second transaction
+with ERROR 40001: could not serialize access due to concurrent update.
+This prevents phantom writes, lost updates, and double-processing.
+
+------------------------------------------------------------
+SCENARIO 1: Concurrent Incident Acknowledgement
+Target incident: #14 — rate-limiter circuit breaker opened — all requests being rejected (Status: open)
+------------------------------------------------------------
+
+[03:15:52.299] [Engineer A] BEGIN TRANSACTION ISOLATION LEVEL SERIALIZABLE
+[03:15:52.302] [Engineer A] READ: Incident #14 — 'rate-limiter circuit breaker opened — all requests being rejected' | status = 'open'
+[03:15:52.351] [Engineer B] BEGIN TRANSACTION ISOLATION LEVEL SERIALIZABLE
+[03:15:52.354] [Engineer B] READ: Incident #14 — 'rate-limiter circuit breaker opened — all requests being rejected' | status = 'open' (snapshot read — may be stale after A commits)
+[03:15:52.362] [Engineer A] UPDATE: Setting status = 'acknowledged', acknowledged_at = NOW()
+[03:15:52.362] [Engineer A] COMMIT: SUCCESS
+[03:15:52.363] [Engineer B] UPDATE: Attempting to set status = 'acknowledged'
+[03:15:52.363] [Engineer B] COMMIT: FAILED — serialization error
+[03:15:52.363] [Engineer B] Error: 40001 — could not serialize access due to concurrent update
+[03:15:52.364] [Engineer B] ROLLBACK performed — transaction aborted
+
+————————————————————————————————————————
+RESULT
+————————————————————————————————————————
+  Incident #14 final status : acknowledged
+  acknowledged_at                     : 2026-03-19 03:15:52.299536
+  Engineer A committed successfully — status is now 'acknowledged'.
+  Engineer B's transaction was ROLLED BACK — serialization error caught.
+
+  Outcome: CORRECT. SERIALIZABLE isolation prevented double-acknowledgement.
+
+  Why this matters: Without SERIALIZABLE isolation, both engineers could
+  simultaneously acknowledge the same incident, corrupting the SLA timeline.
+
+------------------------------------------------------------
+SCENARIO 2: Concurrent Action Item Completion
+Target action item: #1 — Add synthetic monitoring for all critical user-facing journe (Status: open)
+------------------------------------------------------------
+
+[03:15:52.513] [Person X] BEGIN TRANSACTION ISOLATION LEVEL SERIALIZABLE
+[03:15:52.516] [Person X] READ: Action #1 | status = 'open'
+[03:15:52.565] [Person Y] BEGIN TRANSACTION ISOLATION LEVEL SERIALIZABLE
+[03:15:52.567] [Person Y] READ: Action #1 | status = 'open' (snapshot — may be stale after X commits)
+[03:15:52.568] [Person X] UPDATE: Setting status = 'completed', completed_at = NOW()
+[03:15:52.569] [Person X] COMMIT: SUCCESS
+[03:15:52.569] [Person Y] UPDATE: Attempting to set status = 'completed'
+[03:15:52.570] [Person Y] COMMIT: FAILED — serialization error
+[03:15:52.570] [Person Y] Error: 40001 — could not serialize access due to concurrent update
+[03:15:52.570] [Person Y] ROLLBACK performed — transaction aborted
+
+————————————————————————————————————————
+RESULT
+————————————————————————————————————————
+  Action #1 final status : completed
+  completed_at                    : 2026-03-19 03:15:52.513746
+  Person X completed the action item.
+  Person Y's transaction was ROLLED BACK — serialization error caught.
+
+  Outcome: CORRECT. Duplicate completion prevented by SERIALIZABLE isolation.
+
+  Why this matters: Action item completion updates audit trails and triggers
+  post-mortem progress tracking. Duplicate 'completions' would break reporting.
+
+================================================================================
+ISOLATION LEVEL REFERENCE
+================================================================================
+
+┌─────────────────────────────────────────────────────────────────────────┐
+│  PostgreSQL Isolation Levels and Anomaly Prevention                     │
+├──────────────────────┬───────────┬────────────┬────────────────────────┤
+│  Isolation Level     │ Dirty     │ Non-repeat │ Phantom /              │
+│                      │ Read      │ Read       │ Serialization Anomaly  │
+├──────────────────────┼───────────┼────────────┼────────────────────────┤
+│  READ UNCOMMITTED    │ possible* │ possible   │ possible               │
+│  READ COMMITTED      │ prevented │ possible   │ possible               │
+│  REPEATABLE READ     │ prevented │ prevented  │ possible*              │
+│  SERIALIZABLE (SSI)  │ prevented │ prevented  │ prevented              │
+└──────────────────────┴───────────┴────────────┴────────────────────────┘
+  * PostgreSQL treats READ UNCOMMITTED as READ COMMITTED.
+  * PostgreSQL REPEATABLE READ prevents phantoms too (unlike SQL standard).
+
+  SERIALIZABLE uses Serializable Snapshot Isolation (SSI) — a lock-free
+  algorithm that tracks read/write dependencies between transactions and
+  aborts a transaction when a serialization anomaly is detected.
+
+  Error code: 40001 (serialization_failure)
+  Client must: ROLLBACK and retry the transaction from scratch.
+
+================================================================================
+END OF TRANSACTION DEMO
+================================================================================

@@ -1,0 +1,374 @@
+================================================================================
+PostMortem — EXPLAIN ANALYZE Query Analysis
+CS-236 Advanced Database Management Systems | NUST SEECS | Spring 2026
+Generated: 2026-03-19 03:15:38
+Database: postmortem @ localhost
+================================================================================
+
+
+================================================================================
+QUERY 1: Active Incidents View (uses partial index idx_incidents_active)
+================================================================================
+SQL:
+EXPLAIN ANALYZE
+SELECT i.incident_id, i.title, i.severity, i.status, s.service_name, u.full_name
+FROM incidents i
+JOIN services s ON i.service_id = s.service_id
+JOIN users u ON i.assigned_to = u.user_id
+WHERE i.status NOT IN ('closed', 'resolved');
+
+EXECUTION PLAN:
+Hash Join  (cost=3.85..15.90 rows=51 width=114) (actual time=0.097..0.189 rows=51.00 loops=1)
+  Hash Cond: (i.assigned_to = u.user_id)
+  Buffers: shared hit=11
+  ->  Hash Join  (cost=2.12..14.02 rows=51 width=107) (actual time=0.050..0.132 rows=51.00 loops=1)
+        Hash Cond: (i.service_id = s.service_id)
+        Buffers: shared hit=10
+        ->  Seq Scan on incidents i  (cost=0.00..11.75 rows=51 width=97) (actual time=0.016..0.087 rows=51.00 loops=1)
+              Filter: ((status)::text <> ALL ('{closed,resolved}'::text[]))
+              Rows Removed by Filter: 169
+              Buffers: shared hit=9
+        ->  Hash  (cost=1.50..1.50 rows=50 width=18) (actual time=0.021..0.022 rows=50.00 loops=1)
+              Buckets: 1024  Batches: 1  Memory Usage: 11kB
+              Buffers: shared hit=1
+              ->  Seq Scan on services s  (cost=0.00..1.50 rows=50 width=18) (actual time=0.007..0.011 rows=50.00 loops=1)
+                    Buffers: shared hit=1
+  ->  Hash  (cost=1.32..1.32 rows=32 width=15) (actual time=0.036..0.036 rows=32.00 loops=1)
+        Buckets: 1024  Batches: 1  Memory Usage: 10kB
+        Buffers: shared hit=1
+        ->  Seq Scan on users u  (cost=0.00..1.32 rows=32 width=15) (actual time=0.016..0.020 rows=32.00 loops=1)
+              Buffers: shared hit=1
+Planning:
+  Buffers: shared hit=479
+Planning Time: 2.827 ms
+Execution Time: 0.244 ms
+
+ANALYSIS:
+  - Scan type:      Hash Join
+  - Total cost:     Unknown
+  - Execution time: 0.244 ms
+  - Index used:     none
+  - Notes:          Partial index idx_incidents_active covers status NOT IN ('closed'). Planner may choose Index Scan / Bitmap Heap Scan over this index.
+================================================================================
+
+================================================================================
+QUERY 2: Active Incidents — WITHOUT vs WITH Partial Index Comparison
+================================================================================
+SQL:
+EXPLAIN ANALYZE
+SELECT i.incident_id, i.title, i.severity, i.status, s.service_name, u.full_name
+FROM incidents i
+JOIN services s ON i.service_id = s.service_id
+JOIN users u ON i.assigned_to = u.user_id
+WHERE i.status NOT IN ('closed', 'resolved');
+
+--- WITHOUT idx_incidents_status_partial ---
+(Index dropped; planner must rely on seq scan or other indexes)
+
+EXECUTION PLAN:
+Hash Join  (cost=3.85..15.90 rows=51 width=114) (actual time=0.070..0.139 rows=51.00 loops=1)
+  Hash Cond: (i.assigned_to = u.user_id)
+  Buffers: shared hit=11
+  ->  Hash Join  (cost=2.12..14.02 rows=51 width=107) (actual time=0.040..0.100 rows=51.00 loops=1)
+        Hash Cond: (i.service_id = s.service_id)
+        Buffers: shared hit=10
+        ->  Seq Scan on incidents i  (cost=0.00..11.75 rows=51 width=97) (actual time=0.008..0.056 rows=51.00 loops=1)
+              Filter: ((status)::text <> ALL ('{closed,resolved}'::text[]))
+              Rows Removed by Filter: 169
+              Buffers: shared hit=9
+        ->  Hash  (cost=1.50..1.50 rows=50 width=18) (actual time=0.023..0.023 rows=50.00 loops=1)
+              Buckets: 1024  Batches: 1  Memory Usage: 11kB
+              Buffers: shared hit=1
+              ->  Seq Scan on services s  (cost=0.00..1.50 rows=50 width=18) (actual time=0.012..0.015 rows=50.00 loops=1)
+                    Buffers: shared hit=1
+  ->  Hash  (cost=1.32..1.32 rows=32 width=15) (actual time=0.023..0.023 rows=32.00 loops=1)
+        Buckets: 1024  Batches: 1  Memory Usage: 10kB
+        Buffers: shared hit=1
+        ->  Seq Scan on users u  (cost=0.00..1.32 rows=32 width=15) (actual time=0.011..0.015 rows=32.00 loops=1)
+              Buffers: shared hit=1
+Planning:
+  Buffers: shared hit=14
+Planning Time: 0.284 ms
+Execution Time: 0.164 ms
+
+Execution time: 0.164 ms
+
+--- WITH idx_incidents_status_partial ---
+(Partial index on status WHERE NOT IN ('closed','resolved'))
+
+EXECUTION PLAN:
+Hash Join  (cost=3.85..15.90 rows=51 width=114) (actual time=0.056..0.126 rows=51.00 loops=1)
+  Hash Cond: (i.assigned_to = u.user_id)
+  Buffers: shared hit=11
+  ->  Hash Join  (cost=2.12..14.02 rows=51 width=107) (actual time=0.030..0.090 rows=51.00 loops=1)
+        Hash Cond: (i.service_id = s.service_id)
+        Buffers: shared hit=10
+        ->  Seq Scan on incidents i  (cost=0.00..11.75 rows=51 width=97) (actual time=0.008..0.056 rows=51.00 loops=1)
+              Filter: ((status)::text <> ALL ('{closed,resolved}'::text[]))
+              Rows Removed by Filter: 169
+              Buffers: shared hit=9
+        ->  Hash  (cost=1.50..1.50 rows=50 width=18) (actual time=0.018..0.018 rows=50.00 loops=1)
+              Buckets: 1024  Batches: 1  Memory Usage: 11kB
+              Buffers: shared hit=1
+              ->  Seq Scan on services s  (cost=0.00..1.50 rows=50 width=18) (actual time=0.007..0.011 rows=50.00 loops=1)
+                    Buffers: shared hit=1
+  ->  Hash  (cost=1.32..1.32 rows=32 width=15) (actual time=0.024..0.024 rows=32.00 loops=1)
+        Buckets: 1024  Batches: 1  Memory Usage: 10kB
+        Buffers: shared hit=1
+        ->  Seq Scan on users u  (cost=0.00..1.32 rows=32 width=15) (actual time=0.013..0.016 rows=32.00 loops=1)
+              Buffers: shared hit=1
+Planning:
+  Buffers: shared hit=35 read=1
+Planning Time: 0.669 ms
+Execution Time: 0.155 ms
+
+Execution time: 0.155 ms
+
+IMPROVEMENT: 0.164 ms → 0.155 ms (5.5% faster)
+
+ANALYSIS:
+  - Without index scan type: Hash Join
+  - With index scan type:    Hash Join
+  - Notes: Partial indexes reduce the index size to only active rows, lowering both index scan and maintenance overhead.
+================================================================================
+
+================================================================================
+QUERY 3: Incident Search — Composite Index (severity + status)
+================================================================================
+SQL:
+EXPLAIN ANALYZE
+SELECT * FROM incidents
+WHERE severity = 'P1' AND status = 'open'
+ORDER BY detected_at DESC;
+
+EXECUTION PLAN:
+Index Scan using idx_incidents_active on incidents  (cost=0.14..8.16 rows=1 width=278) (actual time=0.016..0.016 rows=0.00 loops=1)
+  Index Cond: (((status)::text = 'open'::text) AND ((severity)::text = 'P1'::text))
+  Index Searches: 1
+  Buffers: shared hit=1
+Planning:
+  Buffers: shared hit=36
+Planning Time: 0.192 ms
+Execution Time: 0.031 ms
+
+ANALYSIS:
+  - Scan type:      Index Scan
+  - Total cost:     Unknown
+  - Execution time: 0.031 ms
+  - Index used:     idx_incidents_active
+  - Notes:          idx_incidents_severity_date covers (severity, detected_at DESC). Combined with status filter, planner may use Bitmap Index Scan.
+================================================================================
+
+================================================================================
+QUERY 4: Recursive CTE — Blast Radius for service_id=30
+================================================================================
+SQL:
+EXPLAIN ANALYZE
+WITH RECURSIVE affected AS (
+    SELECT downstream_id FROM service_dependencies WHERE upstream_id = 30
+    UNION ALL
+    SELECT sd.downstream_id
+    FROM service_dependencies sd
+    JOIN affected a ON sd.upstream_id = a.downstream_id
+)
+SELECT DISTINCT s.service_name, s.criticality
+FROM affected a
+JOIN services s ON a.downstream_id = s.service_id;
+
+EXECUTION PLAN:
+HashAggregate  (cost=74.67..75.17 rows=50 width=20) (actual time=0.073..0.076 rows=6.00 loops=1)
+  Group Key: s.service_name, s.criticality
+  Batches: 1  Memory Usage: 32kB
+  Buffers: shared hit=3
+  CTE affected
+    ->  Recursive Union  (cost=0.00..55.41 rows=716 width=4) (actual time=0.013..0.041 rows=6.00 loops=1)
+          Storage: Memory  Maximum Storage: 33kB
+          Buffers: shared hit=2
+          ->  Seq Scan on service_dependencies  (cost=0.00..1.89 rows=6 width=4) (actual time=0.012..0.016 rows=6.00 loops=1)
+                Filter: (upstream_id = 30)
+                Rows Removed by Filter: 65
+                Buffers: shared hit=1
+          ->  Hash Join  (cost=1.95..4.64 rows=71 width=4) (actual time=0.023..0.023 rows=0.00 loops=1)
+                Hash Cond: (sd.upstream_id = a_1.downstream_id)
+                Buffers: shared hit=1
+                ->  Seq Scan on service_dependencies sd  (cost=0.00..1.71 rows=71 width=8) (actual time=0.005..0.008 rows=71.00 loops=1)
+                      Buffers: shared hit=1
+                ->  Hash  (cost=1.20..1.20 rows=60 width=4) (actual time=0.003..0.003 rows=6.00 loops=1)
+                      Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                      ->  WorkTable Scan on affected a_1  (cost=0.00..1.20 rows=60 width=4) (actual time=0.000..0.001 rows=6.00 loops=1)
+  ->  Hash Join  (cost=2.12..18.37 rows=179 width=20) (actual time=0.038..0.069 rows=6.00 loops=1)
+        Hash Cond: (a.downstream_id = s.service_id)
+        Buffers: shared hit=3
+        ->  CTE Scan on affected a  (cost=0.00..14.32 rows=716 width=4) (actual time=0.014..0.043 rows=6.00 loops=1)
+              Storage: Memory  Maximum Storage: 17kB
+              Buffers: shared hit=2
+        ->  Hash  (cost=1.50..1.50 rows=50 width=24) (actual time=0.020..0.020 rows=50.00 loops=1)
+              Buckets: 1024  Batches: 1  Memory Usage: 11kB
+              Buffers: shared hit=1
+              ->  Seq Scan on services s  (cost=0.00..1.50 rows=50 width=24) (actual time=0.006..0.011 rows=50.00 loops=1)
+                    Buffers: shared hit=1
+Planning:
+  Buffers: shared hit=11
+Planning Time: 0.277 ms
+Execution Time: 0.126 ms
+
+ANALYSIS:
+  - Scan type:      Hash
+  - Total cost:     Unknown
+  - Execution time: 0.126 ms
+  - Index used:     none
+  - Notes:          Recursive CTE traverses service_dependencies graph. idx_deps_upstream/idx_deps_downstream used for JOIN lookups. WorkTable Scan is normal for recursive CTEs.
+================================================================================
+
+================================================================================
+QUERY 5: Team Dashboard View — GROUP BY with Multi-table JOIN
+================================================================================
+SQL:
+EXPLAIN ANALYZE
+SELECT t.team_id, t.team_name,
+    COUNT(DISTINCT i.incident_id) AS total_incidents,
+    COUNT(DISTINCT CASE WHEN i.status NOT IN ('closed','resolved') THEN i.incident_id END) AS open_incidents,
+    ROUND(AVG(EXTRACT(EPOCH FROM (i.resolved_at - i.detected_at))/60)) AS avg_mttr_minutes
+FROM teams t
+LEFT JOIN services s ON s.team_id = t.team_id
+LEFT JOIN incidents i ON i.service_id = s.service_id
+GROUP BY t.team_id, t.team_name;
+
+EXECUTION PLAN:
+GroupAggregate  (cost=64.07..83.45 rows=170 width=270) (actual time=0.508..0.623 rows=6.00 loops=1)
+  Group Key: t.team_name
+  Buffers: shared hit=14
+  ->  Sort  (cost=64.07..65.94 rows=748 width=250) (actual time=0.418..0.429 rows=221.00 loops=1)
+        Sort Key: t.team_name, i.incident_id
+        Sort Method: quicksort  Memory: 38kB
+        Buffers: shared hit=14
+        ->  Hash Right Join  (cost=15.95..28.36 rows=748 width=250) (actual time=0.045..0.178 rows=221.00 loops=1)
+              Hash Cond: (s.team_id = t.team_id)
+              Buffers: shared hit=11
+              ->  Hash Right Join  (cost=2.12..13.95 rows=220 width=32) (actual time=0.022..0.110 rows=221.00 loops=1)
+                    Hash Cond: (i.service_id = s.service_id)
+                    Buffers: shared hit=10
+                    ->  Seq Scan on incidents i  (cost=0.00..11.20 rows=220 width=32) (actual time=0.004..0.025 rows=220.00 loops=1)
+                          Buffers: shared hit=9
+                    ->  Hash  (cost=1.50..1.50 rows=50 width=8) (actual time=0.014..0.015 rows=50.00 loops=1)
+                          Buckets: 1024  Batches: 1  Memory Usage: 10kB
+                          Buffers: shared hit=1
+                          ->  Seq Scan on services s  (cost=0.00..1.50 rows=50 width=8) (actual time=0.005..0.009 rows=50.00 loops=1)
+                                Buffers: shared hit=1
+              ->  Hash  (cost=11.70..11.70 rows=170 width=222) (actual time=0.020..0.020 rows=6.00 loops=1)
+                    Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                    Buffers: shared hit=1
+                    ->  Seq Scan on teams t  (cost=0.00..11.70 rows=170 width=222) (actual time=0.016..0.017 rows=6.00 loops=1)
+                          Buffers: shared hit=1
+Planning:
+  Buffers: shared hit=87
+Planning Time: 0.713 ms
+Execution Time: 0.667 ms
+
+ANALYSIS:
+  - Scan type:      Hash
+  - Total cost:     Unknown
+  - Execution time: 0.667 ms
+  - Index used:     none
+  - Notes:          Hash Aggregate expected for GROUP BY. Hash Join likely for teams→services→incidents chain. idx_services_team and idx_incidents_service_status assist the JOINs.
+================================================================================
+
+================================================================================
+QUERY 6: Correlated Subquery — Incidents with Overdue Action Items
+================================================================================
+SQL:
+EXPLAIN ANALYZE
+SELECT i.incident_id, i.title, i.severity
+FROM incidents i
+WHERE EXISTS (
+    SELECT 1 FROM postmortems p
+    JOIN action_items ai ON ai.postmortem_id = p.postmortem_id
+    WHERE p.incident_id = i.incident_id
+    AND ai.status = 'open'
+    AND ai.deadline < NOW()
+);
+
+EXECUTION PLAN:
+Hash Semi Join  (cost=39.30..51.59 rows=46 width=81) (actual time=0.334..0.384 rows=58.00 loops=1)
+  Hash Cond: (i.incident_id = p.incident_id)
+  Buffers: shared hit=45
+  ->  Seq Scan on incidents i  (cost=0.00..11.20 rows=220 width=81) (actual time=0.015..0.035 rows=220.00 loops=1)
+        Buffers: shared hit=9
+  ->  Hash  (cost=38.73..38.73 rows=46 width=4) (actual time=0.310..0.311 rows=69.00 loops=1)
+        Buckets: 1024  Batches: 1  Memory Usage: 11kB
+        Buffers: shared hit=36
+        ->  Hash Join  (cost=16.31..38.73 rows=46 width=4) (actual time=0.150..0.302 rows=69.00 loops=1)
+              Hash Cond: (p.postmortem_id = ai.postmortem_id)
+              Buffers: shared hit=36
+              ->  Seq Scan on postmortems p  (cost=0.00..20.69 rows=169 width=8) (actual time=0.006..0.133 rows=169.00 loops=1)
+                    Buffers: shared hit=19
+              ->  Hash  (cost=15.74..15.74 rows=46 width=4) (actual time=0.138..0.138 rows=69.00 loops=1)
+                    Buckets: 1024  Batches: 1  Memory Usage: 11kB
+                    Buffers: shared hit=17
+                    ->  Bitmap Heap Scan on action_items ai  (cost=4.93..15.74 rows=46 width=4) (actual time=0.080..0.127 rows=69.00 loops=1)
+                          Recheck Cond: ((deadline < now()) AND ((status)::text = 'open'::text))
+                          Heap Blocks: exact=10
+                          Buffers: shared hit=17
+                          ->  Bitmap Index Scan on idx_action_items_overdue  (cost=0.00..4.92 rows=46 width=0) (actual time=0.057..0.057 rows=69.00 loops=1)
+                                Index Cond: ((deadline < now()) AND ((status)::text = 'open'::text))
+                                Index Searches: 1
+                                Buffers: shared hit=7
+Planning:
+  Buffers: shared hit=182
+Planning Time: 1.239 ms
+Execution Time: 0.415 ms
+
+ANALYSIS:
+  - Scan type:      Seq Scan
+  - Total cost:     11.20
+  - Execution time: 0.415 ms
+  - Index used:     none
+  - Notes:          EXISTS subquery; planner may rewrite as Hash Semi Join. idx_action_items_overdue (partial on deadline,status WHERE NOT completed/cancelled) should accelerate the inner scan.
+================================================================================
+
+================================================================================
+QUERY 7: SLA Compliance Check — ACK Time vs SLA Threshold
+================================================================================
+SQL:
+EXPLAIN ANALYZE
+SELECT i.incident_id, i.severity, i.status,
+    EXTRACT(EPOCH FROM (i.acknowledged_at - i.detected_at))/60 AS ack_minutes,
+    sc.max_acknowledge_min,
+    CASE WHEN EXTRACT(EPOCH FROM (i.acknowledged_at - i.detected_at))/60 <= sc.max_acknowledge_min
+         THEN 'MET' ELSE 'BREACHED' END AS sla_status
+FROM incidents i
+JOIN sla_config sc ON i.severity = sc.severity
+WHERE i.acknowledged_at IS NOT NULL;
+
+EXECUTION PLAN:
+Nested Loop  (cost=0.16..22.55 rows=208 width=83) (actual time=0.044..0.275 rows=208.00 loops=1)
+  Buffers: shared hit=17
+  ->  Seq Scan on incidents i  (cost=0.00..11.20 rows=208 width=31) (actual time=0.009..0.050 rows=208.00 loops=1)
+        Filter: (acknowledged_at IS NOT NULL)
+        Rows Removed by Filter: 12
+        Buffers: shared hit=9
+  ->  Memoize  (cost=0.16..0.41 rows=1 width=16) (actual time=0.000..0.000 rows=1.00 loops=208)
+        Cache Key: i.severity
+        Cache Mode: logical
+        Hits: 204  Misses: 4  Evictions: 0  Overflows: 0  Memory Usage: 1kB
+        Buffers: shared hit=8
+        ->  Index Scan using sla_config_pkey on sla_config sc  (cost=0.15..0.40 rows=1 width=16) (actual time=0.006..0.006 rows=1.00 loops=4)
+              Index Cond: ((severity)::text = (i.severity)::text)
+              Index Searches: 4
+              Buffers: shared hit=8
+Planning:
+  Buffers: shared hit=51
+Planning Time: 0.355 ms
+Execution Time: 0.307 ms
+
+ANALYSIS:
+  - Scan type:      Seq Scan
+  - Total cost:     11.20
+  - Execution time: 0.307 ms
+  - Index used:     sla_config_pkey
+  - Notes:          sla_config is tiny (4 rows = 4 severity levels) so Hash Join is expected. Filter on acknowledged_at IS NOT NULL eliminates unacked incidents. No dedicated index on acknowledged_at — Seq Scan likely but acceptable given small table or combined with existing partial indexes.
+================================================================================
+
+================================================================================
+END OF EXPLAIN ANALYZE REPORT
+================================================================================
