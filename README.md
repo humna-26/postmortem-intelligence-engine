@@ -154,5 +154,5 @@ PostMortem/
 ## Course: CS-236 Advanced Database Management Systems
 **Instructor:** Dr. Ayesha Hakim
 **Institution:** NUST School of Electrical Engineering & Computer Science
-**Semester:** Spring 2026
+**Semester:** Spring 2025
 **Student:** Humna Tariq (460497)
